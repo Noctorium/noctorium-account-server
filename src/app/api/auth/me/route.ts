@@ -1,5 +1,6 @@
 import { db } from "@/lib/db"
 import { waysIn } from "@/lib/identity"
+import { standing } from "@/lib/people"
 import { avatarUrlFor } from "@/lib/profile"
 import { settings } from "@/lib/verification"
 import { currentSession } from "@/lib/session"
@@ -17,12 +18,15 @@ export async function GET(request: Request) {
 
   const user = found[0] as { id: number; email: string; display_name: string; created_at: string; avatar_key: string | null }
   // What an app's own account screen needs: which proofs a change asks for, and which pictures it can offer.
-  const [ways, twoStep] = await Promise.all([waysIn(session.userId), settings(session.userId)])
+  const [ways, twoStep, people] = await Promise.all([waysIn(session.userId), settings(session.userId), standing(session.userId)])
   return Response.json({
     user: {
       id: Number(user.id),
       email: user.email ?? "",
       displayName: user.display_name,
+      username: people.username,
+      private: people.private,
+      people: { friends: people.friends, followers: people.followers, following: people.following },
       createdAt: user.created_at,
       avatarUrl: avatarUrlFor(user.avatar_key),
       hasPassword: ways.password,

@@ -9,6 +9,7 @@ import { SITE_NAMES, SITES, linked as scrobblersOf } from "@/lib/scrobblers"
 import Brand from "../brand"
 import Security from "./security"
 import Profile from "./profile"
+import { standing } from "@/lib/people"
 import { avatarUrlFor } from "@/lib/profile"
 import { settings as securityOf } from "@/lib/verification"
 
@@ -37,6 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ways = await waysIn(session.userId)
   const scrobblers = await scrobblersOf(session.userId)
   const security = await securityOf(session.userId)
+  const you = await standing(session.userId)
   const available = readyProviders()
   const notice =
     said.linked ? `${PROVIDER_NAMES[said.linked as keyof typeof PROVIDER_NAMES] ?? said.linked} is linked: you can sign in with it now.`
@@ -69,6 +71,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <h2>Profile</h2>
       <Profile
         name={profile.display_name}
+        username={you.username}
+        private={you.private}
         email={profile.email}
         avatarUrl={avatarUrlFor(profile.avatar_key)}
         hasPassword={profile.has_password}
@@ -77,6 +81,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         discordLinked={Boolean(ways.linked.discord)}
         telegramLinked={Boolean(ways.linked.telegram)}
       />
+
+      <h2>People</h2>
+      <p className="muted">
+        {you.friends} {you.friends === 1 ? "friend" : "friends"}, {you.followers} {you.followers === 1 ? "follower" : "followers"}, following {you.following}.{" "}
+        <a href="/people">Find people</a>
+      </p>
 
       <h2>Ways to sign in</h2>
       <table className="ways">

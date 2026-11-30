@@ -1,6 +1,7 @@
 import { bucket, tooManyAttempts } from "@/lib/rate-limit"
 import { consume } from "@/lib/rate-limit-store"
 import { changeEmail, changePassword, deleteAccount, removeAvatar, rename, useDiscordAvatar, useTelegramAvatar } from "@/lib/profile"
+import { setPrivate, setUsername } from "@/lib/people"
 import { currentSession, issueToken } from "@/lib/session"
 import { clearedCookie, cookieFor } from "@/lib/signed-in"
 import { jsonError, readJson } from "@/lib/validate"
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
   switch (body.action) {
     case "name":
       return answer(await rename(id, body.name))
+    case "username":
+      return answer(await setUsername(id, body.username))
+    case "privacy":
+      // From the apps as a word, since their changes are sent as text.
+      return answer(await setPrivate(id, body.private === "true" ? true : body.private === "false" ? false : body.private))
     case "email": {
       const result = await changeEmail(id, body.email, body.password, body.code)
       return answer(result, "email" in result ? result.email : undefined)

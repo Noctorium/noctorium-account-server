@@ -5,6 +5,8 @@ import { useRef, useState } from "react"
 
 type Props = {
   name: string
+  username: string
+  private: boolean
   email: string | null
   avatarUrl: string | null
   hasPassword: boolean
@@ -16,7 +18,7 @@ type Props = {
   telegramLinked: boolean
 }
 
-type Editing = "none" | "name" | "email" | "password" | "delete"
+type Editing = "none" | "name" | "username" | "email" | "password" | "delete"
 
 async function act(body: object): Promise<{ ok: boolean; said: Record<string, unknown> }> {
   const reply = await fetch("/api/account/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -59,7 +61,7 @@ export default function Profile(p: Props) {
   const field = (key: string) => ({ value: fields[key] ?? "", onChange: (e: { target: { value: string } }) => setFields({ ...fields, [key]: e.target.value }) })
   const open = (what: Editing) => {
     setEditing(what)
-    setFields(what === "name" ? { name: p.name } : {})
+    setFields(what === "name" ? { name: p.name } : what === "username" ? { username: p.username } : {})
     setError(null)
   }
 
@@ -152,6 +154,18 @@ export default function Profile(p: Props) {
             <td className="num"><button className="link" type="button" onClick={() => open("name")}>Change</button></td>
           </tr>
           <tr>
+            <td>Username</td>
+            <td className="muted">@{p.username}</td>
+            <td className="num"><button className="link" type="button" onClick={() => open("username")}>Change</button></td>
+          </tr>
+          <tr>
+            <td>Who can see your profile</td>
+            <td className="muted">{p.private ? "Private: friends only" : "Public: everyone on Noctorium"}</td>
+            <td className="num">
+              <button className="link" type="button" disabled={busy} onClick={() => run({ action: "privacy", private: !p.private })}>{p.private ? "Make public" : "Make private"}</button>
+            </td>
+          </tr>
+          <tr>
             <td>Email</td>
             <td className="muted">{p.email || "None"}</td>
             <td className="num">{p.email || p.hasPassword ? <button className="link" type="button" onClick={() => open("email")}>Change</button> : "Add one with a password below"}</td>
@@ -170,6 +184,14 @@ export default function Profile(p: Props) {
         <form className="card" style={{ marginTop: 14 }} onSubmit={submit(() => ({ action: "name", name: fields.name }))}>
           <label htmlFor="profile-name">Name</label>
           <input id="profile-name" maxLength={40} required autoFocus {...field("name")} />
+          {buttons("Save")}
+        </form>
+      )}
+      {editing === "username" && (
+        <form className="card" style={{ marginTop: 14 }} onSubmit={submit(() => ({ action: "username", username: fields.username }))}>
+          <label htmlFor="profile-username">Username</label>
+          <input id="profile-username" maxLength={21} required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} {...field("username")} />
+          <p className="muted">How people find you: 3 to 20 letters, numbers, dots or underscores.</p>
           {buttons("Save")}
         </form>
       )}

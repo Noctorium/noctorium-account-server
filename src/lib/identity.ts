@@ -1,4 +1,5 @@
 import { db } from "./db.ts"
+import { usernameFor } from "./people.ts"
 import { cleanDisplayName, emailKey } from "./validate.ts"
 
 /**
@@ -38,8 +39,8 @@ export async function signInWith(profile: ProviderProfile): Promise<SignedIn> {
   const email = taken ? null : profile.email
   const name = cleanDisplayName(profile.name, PROVIDER_NAMES[profile.provider])
   const [user] = (await sql`
-    INSERT INTO users (email, email_key, display_name, password_hash)
-    VALUES (${email}, ${email ? key : null}, ${name}, NULL)
+    INSERT INTO users (email, email_key, display_name, password_hash, username)
+    VALUES (${email}, ${email ? key : null}, ${name}, NULL, ${usernameFor(name)})
     RETURNING id, email, display_name
   `) as { id: number; email: string | null; display_name: string }[]
   await sql`

@@ -1,3 +1,4 @@
+import { usernameFor } from "@/lib/people"
 import { db } from "@/lib/db"
 import { hashPassword } from "@/lib/password"
 import { issueToken } from "@/lib/session"
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
   // only one can win the insert. `ON CONFLICT DO NOTHING` returns no row, which is how a taken address
   // is detected without a race.
   const created = await db()`
-    INSERT INTO users (email, email_key, display_name, password_hash)
-    VALUES (${email}, ${key}, ${displayName}, ${passwordHash})
+    INSERT INTO users (email, email_key, display_name, password_hash, username)
+    VALUES (${email}, ${key}, ${displayName}, ${passwordHash}, ${usernameFor(displayName)})
     ON CONFLICT (email_key) DO NOTHING
     RETURNING id, email, display_name
   `

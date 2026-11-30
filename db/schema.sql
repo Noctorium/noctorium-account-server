@@ -171,3 +171,18 @@ CREATE TABLE IF NOT EXISTS avatars (
 );
 -- The picture a Discord account had at its last sign-in or link, for "Use my Discord picture".
 ALTER TABLE identities ADD COLUMN IF NOT EXISTS avatar TEXT;
+
+-- People: a username of one's own, whether the account is private (public unless its owner says), and who follows whom.
+-- Two people who follow each other are friends. An account made before usernames, or by anything that gives none, has
+-- one made up for it, which its owner can change.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT DEFAULT 'listener_' || substr(md5(random()::text), 1, 8);
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users (username);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS follows (
+    follower_id BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    followed_id BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (follower_id, followed_id),
+    CHECK (follower_id <> followed_id)
+);
+CREATE INDEX IF NOT EXISTS follows_followed_idx ON follows (followed_id);

@@ -94,3 +94,16 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 button.danger { background: var(--danger); color: #1a0508; }
 .danger-link { color: var(--danger); }
+
+/* Finding and following people. */
+.people { list-style: none; margin: 14px 0; padding: 0; }
+.people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.person { display: inline-flex; align-items: center; gap: 12px; text-align: left; }
+.people .person, .people .link, .person-open .link { width: auto; height: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; color: inherit; font: inherit; font-weight: 400; cursor: pointer; }
+.people .person-acts { display: inline-flex; align-items: center; gap: 14px; }
+.people .person-acts .link { color: var(--muted); font-size: 13px; text-decoration: underline; }
+.people button.small { width: auto; height: 36px; margin: 0; padding: 0 16px; }
+.people button:hover:not(:disabled), .person-open .link:hover { transform: none; filter: none; }
+.tabs { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.tabs [aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+.person-open { margin-top: 16px; }
