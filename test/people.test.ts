@@ -33,14 +33,14 @@ test("following back is what makes friends, and only both ways", async () => {
   assert.deepEqual(names(await p.people(ada, "ada", "friends")), ["bo_b"])
   // Twice is once.
   await p.follow(bo, "ada")
-  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, friends: 1, followers: 1, following: 1 })
+  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friends: 1, followers: 1, following: 1 })
   await p.unfollow(ada, "bo_b")
   assert.deepEqual(names(await p.people(bo, "bo_b", "friends")), [])
   assert.deepEqual(names(await p.people(ada, "ada", "followers")), ["bo_b"])
   await p.follow(ada, "bo_b")
   // And a follower can be taken off.
   await p.removeFollower(ada, "bo_b")
-  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, friends: 0, followers: 0, following: 1 })
+  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friends: 0, followers: 0, following: 1 })
   assert.deepEqual(await p.follow(ada, "ada"), { error: "That is you." })
   assert.deepEqual(await p.follow(ada, "nobody"), { error: "There is nobody with that username." })
 })
@@ -114,4 +114,40 @@ test("deleting an account takes its follows with it", async () => {
   await db()`DELETE FROM users WHERE id = ${gone}`
   const after = await p.standing(cy)
   assert.deepEqual([after.friends, after.followers, after.following], [before.friends - 1, before.followers - 1, before.following - 1])
+})
+
+test("what somebody plays is seen as their profile is, and not at all once they stop sharing it", async () => {
+  const dee = await newUser("dee_plays")
+  const eve = await newUser("eve_looks")
+  const fay = await newUser("fay_friend")
+  await db()`INSERT INTO now_playing (user_id, track) VALUES (${dee}, ${JSON.stringify({ title: "Song", artist: "Band" })}::jsonb)`
+  for (const [i, title] of ["One", "Two"].entries()) {
+    await db()`INSERT INTO plays (user_id, client_id, provider, track_id, title, artist, ms_played, played_at)
+               VALUES (${dee}, ${`c${i}`}, 'youtube', ${`t${i}`}, ${title}, 'Band', 1000, ${new Date(Date.UTC(2026, 0, 1 + i)).toISOString()})`
+  }
+  const seen = async (asker: number) => {
+    const found = await p.profile(asker, "dee_plays")
+    return [found?.nowPlaying?.title ?? null, found?.recentPlays?.map((x) => x.title) ?? null]
+  }
+
+  // Public: anybody signed in.
+  assert.deepEqual(await seen(eve), ["Song", ["Two", "One"]])
+  // Private: friends and themselves only.
+  await p.setPrivate(dee, true)
+  await p.follow(dee, "fay_friend")
+  await p.follow(fay, "dee_plays")
+  assert.deepEqual(await seen(eve), [null, null])
+  assert.deepEqual(await seen(fay), ["Song", ["Two", "One"]])
+  assert.deepEqual(await seen(dee), ["Song", ["Two", "One"]])
+  // Not shared: nobody else, whatever the profile.
+  assert.deepEqual(await p.setShareListening(dee, false), { shareListening: false })
+  assert.deepEqual(await seen(fay), [null, null])
+  assert.deepEqual(await seen(dee), ["Song", ["Two", "One"]], "their own, still")
+  assert.equal((await p.standing(dee)).shareListening, false)
+  assert.deepEqual(await p.setShareListening(dee, "yes"), { error: "Share what you play, or not?" })
+
+  // A player that went quiet long ago is not playing now.
+  await p.setShareListening(dee, true)
+  await db()`UPDATE now_playing SET updated_at = now() - interval '1 hour' WHERE user_id = ${dee}`
+  assert.deepEqual(await seen(fay), [null, ["Two", "One"]])
 })

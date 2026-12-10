@@ -1,7 +1,7 @@
 import { bucket, tooManyAttempts } from "@/lib/rate-limit"
 import { consume } from "@/lib/rate-limit-store"
 import { changeEmail, changePassword, deleteAccount, removeAvatar, rename, useDiscordAvatar, useTelegramAvatar } from "@/lib/profile"
-import { setPrivate, setUsername } from "@/lib/people"
+import { setPrivate, setShareListening, setUsername } from "@/lib/people"
 import { currentSession, issueToken } from "@/lib/session"
 import { clearedCookie, cookieFor } from "@/lib/signed-in"
 import { jsonError, readJson } from "@/lib/validate"
@@ -40,6 +40,9 @@ export async function POST(request: Request) {
     case "privacy":
       // From the apps as a word, since their changes are sent as text.
       return answer(await setPrivate(id, body.private === "true" ? true : body.private === "false" ? false : body.private))
+    case "share-listening":
+      // A word from the apps, as with privacy.
+      return answer(await setShareListening(id, body.shareListening === "true" ? true : body.shareListening === "false" ? false : body.shareListening))
     case "email": {
       const result = await changeEmail(id, body.email, body.password, body.code)
       return answer(result, "email" in result ? result.email : undefined)

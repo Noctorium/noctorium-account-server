@@ -186,3 +186,14 @@ CREATE TABLE IF NOT EXISTS follows (
     CHECK (follower_id <> followed_id)
 );
 CREATE INDEX IF NOT EXISTS follows_followed_idx ON follows (followed_id);
+
+-- What each listener is playing now. The stats service (Noctorium-Service) writes it, in the same database; it is
+-- also made here so a profile can say it, and so a local database has it.
+CREATE TABLE IF NOT EXISTS now_playing (
+    user_id     BIGINT      PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    track       JSONB       NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Whether a profile shows what its owner is playing and played last. Who sees it follows the profile's privacy.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS share_listening BOOLEAN NOT NULL DEFAULT true;

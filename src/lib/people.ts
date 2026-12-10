@@ -28,7 +28,30 @@ export type Profile = Person & {
   followers: number | null
   followed: number | null
   joined: string | null
+  /** What they are playing now; null when nothing, or where the asker may not see it or they share none. */
+  nowPlaying: NowPlaying | null
+  /** Their last plays, newest first; null where the asker may not see them or they share none. */
+  recentPlays: Play[] | null
 }
+
+/** A player's "now playing" as the stats service keeps it, and when it was last said. */
+export type NowPlaying = {
+  title: string
+  artist: string
+  album?: string
+  artworkUrl?: string
+  url?: string
+  provider?: string
+  durationMs?: number
+  positionMs?: number
+  updatedAt: string
+}
+
+export type Play = { title: string; artist: string; provider: string; playedAt: string }
+
+const RECENT = 10
+/** A player that stops without saying so -- closed, out of signal -- leaves its row behind; past this it is old. */
+const NOW_PLAYING_MINUTES = 20
 
 export const LISTS = ["friends", "followers", "following"] as const
 export type List = (typeof LISTS)[number]
@@ -70,6 +93,12 @@ export async function setUsername(userId: number, value: unknown): Promise<Refus
     throw error
   }
   return clean
+}
+
+export async function setShareListening(userId: number, value: unknown): Promise<Refusal | { shareListening: boolean }> {
+  if (typeof value !== "boolean") return refuse("Share what you play, or not?")
+  await db()`UPDATE users SET share_listening = ${value} WHERE id = ${userId}`
+  return { shareListening: value }
 }
 
 export async function setPrivate(userId: number, value: unknown): Promise<Refusal | { private: boolean }> {
@@ -120,17 +149,18 @@ export async function profile(me: number, username: string): Promise<Profile | n
   const id = await idOf(username)
   if (id === null) return null
   const [r] = (await db()`
-    SELECT u.username, u.display_name, u.avatar_key, u.is_private, u.created_at,
+    SELECT u.username, u.display_name, u.avatar_key, u.is_private, u.created_at, u.share_listening,
            EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${me} AND f.followed_id = u.id) AS following,
            EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followed_id = ${me}) AS follows_you,
            (SELECT count(*) FROM follows f WHERE f.followed_id = u.id)::int AS followers,
            (SELECT count(*) FROM follows f WHERE f.follower_id = u.id)::int AS followed
     FROM users u WHERE u.id = ${id}
-  `) as unknown as (Row & { created_at: string | Date; followers: number; followed: number })[]
+  `) as unknown as (Row & { created_at: string | Date; share_listening: boolean; followers: number; followed: number })[]
   if (!r) return null
   const shown = person(r)
   const you = id === me
   const visible = you || !r.is_private || shown.friends
+  const listening = visible && (you || r.share_listening) ? await listeningOf(id) : null
   return {
     ...shown,
     you,
@@ -138,6 +168,27 @@ export async function profile(me: number, username: string): Promise<Profile | n
     followers: visible ? r.followers : null,
     followed: visible ? r.followed : null,
     joined: visible ? new Date(r.created_at).toISOString() : null,
+    nowPlaying: listening?.nowPlaying ?? null,
+    recentPlays: listening?.recentPlays ?? null,
+  }
+}
+
+async function listeningOf(id: number): Promise<{ nowPlaying: NowPlaying | null; recentPlays: Play[] }> {
+  const [now, plays] = await Promise.all([
+    db()`SELECT track, updated_at FROM now_playing
+         WHERE user_id = ${id} AND updated_at > now() - make_interval(mins => ${NOW_PLAYING_MINUTES})`,
+    db()`SELECT title, artist, provider, played_at FROM plays WHERE user_id = ${id} ORDER BY played_at DESC LIMIT ${RECENT}`,
+  ])
+  const [row] = now as unknown as { track: Omit<NowPlaying, "updatedAt"> | string; updated_at: string | Date }[]
+  const track = row && (typeof row.track === "string" ? JSON.parse(row.track) : row.track)
+  return {
+    nowPlaying: track ? { ...track, updatedAt: new Date(row.updated_at).toISOString() } : null,
+    recentPlays: (plays as unknown as { title: string; artist: string; provider: string; played_at: string | Date }[]).map((p) => ({
+      title: p.title,
+      artist: p.artist,
+      provider: p.provider,
+      playedAt: new Date(p.played_at).toISOString(),
+    })),
   }
 }
 
@@ -192,13 +243,13 @@ export async function removeFollower(me: number, username: string): Promise<Refu
 }
 
 /** What an account screen shows of one's own. */
-export async function standing(me: number): Promise<{ username: string; private: boolean; friends: number; followers: number; following: number }> {
+export async function standing(me: number): Promise<{ username: string; private: boolean; shareListening: boolean; friends: number; followers: number; following: number }> {
   const [r] = (await db()`
-    SELECT u.username, u.is_private AS private,
+    SELECT u.username, u.is_private AS private, u.share_listening AS "shareListening",
            (SELECT count(*) FROM follows f WHERE f.followed_id = u.id)::int AS followers,
            (SELECT count(*) FROM follows f WHERE f.follower_id = u.id)::int AS following,
            (SELECT count(*) FROM follows f JOIN follows b ON b.follower_id = f.followed_id AND b.followed_id = f.follower_id WHERE f.follower_id = u.id)::int AS friends
     FROM users u WHERE u.id = ${me}
-  `) as unknown as { username: string; private: boolean; friends: number; followers: number; following: number }[]
+  `) as unknown as { username: string; private: boolean; shareListening: boolean; friends: number; followers: number; following: number }[]
   return r
 }
