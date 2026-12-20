@@ -197,3 +197,10 @@ CREATE TABLE IF NOT EXISTS now_playing (
 
 -- Whether a profile shows what its owner is playing and played last. Who sees it follows the profile's privacy.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS share_listening BOOLEAN NOT NULL DEFAULT true;
+
+-- Home's Jump back in, the same on every device signed in: the newest songs played, merged by when they were played.
+CREATE TABLE IF NOT EXISTS recent_songs (
+    user_id     BIGINT      PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    songs       JSONB       NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
