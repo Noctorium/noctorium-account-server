@@ -61,6 +61,9 @@ export default function SignUpForm({ next, providers }: { next: string; provider
       <p className="muted" style={{ marginTop: 18 }}>
         Already have one? <Link href="/login">Sign in</Link>
       </p>
+      <p className="muted">
+        What the account keeps, and how to delete it: <a href="https://noctorium.xyz/privacy">privacy policy</a>.
+      </p>
     </main>
   )
 }

@@ -9,7 +9,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="muted" style={{ textAlign: "center", padding: "24px 0 32px" }}>
+          <a href="https://noctorium.xyz/privacy">Privacy policy</a>
+        </footer>
+      </body>
     </html>
   )
 }
