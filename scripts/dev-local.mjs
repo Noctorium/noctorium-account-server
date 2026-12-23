@@ -22,7 +22,7 @@ const env = {
 delete env.DATABASE_URL
 
 const port = process.env.PORT ?? "3000"
-const next = spawn(process.execPath, [join("node_modules", "next", "dist", "bin", "next"), "dev", "-p", port], {
+const next = spawn(process.execPath, [join("node_modules", "next", "dist", "bin", "next"), "dev", "-H", "127.0.0.1", "-p", port], {
   env,
   stdio: "inherit",
 })
