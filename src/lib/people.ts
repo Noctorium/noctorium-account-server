@@ -101,6 +101,14 @@ export async function setShareListening(userId: number, value: unknown): Promise
   return { shareListening: value }
 }
 
+/** Whether friends see what is played now, and the room, in their Friends row. Switching it off takes the room back at once. */
+export async function setFriendsActivity(userId: number, value: unknown): Promise<Refusal | { friendsActivity: boolean }> {
+  if (typeof value !== "boolean") return refuse("Show friends what you play, or not?")
+  await db()`UPDATE users SET friends_activity = ${value} WHERE id = ${userId}`
+  if (!value) await db()`UPDATE now_playing SET room = NULL WHERE user_id = ${userId}`
+  return { friendsActivity: value }
+}
+
 export async function setPrivate(userId: number, value: unknown): Promise<Refusal | { private: boolean }> {
   if (typeof value !== "boolean") return refuse("Public or private?")
   await db()`UPDATE users SET is_private = ${value} WHERE id = ${userId}`
@@ -215,6 +223,31 @@ export async function people(me: number, username: string, list: List, page = 0)
   return rows.map(person)
 }
 
+// --- Friends' activity
+
+/** A friend, what they play now, and the room they are in, if any. */
+export type Activity = Person & { nowPlaying: NowPlaying; room: string | null }
+
+/** The asker's friends who show them what they play and are playing now, the latest first. */
+export async function activity(me: number): Promise<Activity[]> {
+  const rows = (await db()`
+    SELECT u.username, u.display_name, u.avatar_key, u.is_private, true AS following, true AS follows_you, n.track, n.room, n.updated_at
+    FROM follows mine
+    JOIN follows theirs ON theirs.follower_id = mine.followed_id AND theirs.followed_id = mine.follower_id
+    JOIN users u ON u.id = mine.followed_id
+    JOIN now_playing n ON n.user_id = u.id
+    WHERE mine.follower_id = ${me} AND u.friends_activity
+      AND n.updated_at > now() - make_interval(mins => ${NOW_PLAYING_MINUTES})
+    ORDER BY n.updated_at DESC
+    LIMIT 50
+  `) as unknown as (Row & { track: Omit<NowPlaying, "updatedAt"> | string; room: string | null; updated_at: string | Date })[]
+  return rows.map((r) => ({
+    ...person(r),
+    nowPlaying: { ...(typeof r.track === "string" ? JSON.parse(r.track) : r.track), updatedAt: new Date(r.updated_at).toISOString() },
+    room: r.room,
+  }))
+}
+
 // --- Following
 
 export async function follow(me: number, username: string): Promise<Refusal | Profile> {
@@ -243,13 +276,13 @@ export async function removeFollower(me: number, username: string): Promise<Refu
 }
 
 /** What an account screen shows of one's own. */
-export async function standing(me: number): Promise<{ username: string; private: boolean; shareListening: boolean; friends: number; followers: number; following: number }> {
+export async function standing(me: number): Promise<{ username: string; private: boolean; shareListening: boolean; friendsActivity: boolean; friends: number; followers: number; following: number }> {
   const [r] = (await db()`
-    SELECT u.username, u.is_private AS private, u.share_listening AS "shareListening",
+    SELECT u.username, u.is_private AS private, u.share_listening AS "shareListening", u.friends_activity AS "friendsActivity",
            (SELECT count(*) FROM follows f WHERE f.followed_id = u.id)::int AS followers,
            (SELECT count(*) FROM follows f WHERE f.follower_id = u.id)::int AS following,
            (SELECT count(*) FROM follows f JOIN follows b ON b.follower_id = f.followed_id AND b.followed_id = f.follower_id WHERE f.follower_id = u.id)::int AS friends
     FROM users u WHERE u.id = ${me}
-  `) as unknown as { username: string; private: boolean; shareListening: boolean; friends: number; followers: number; following: number }[]
+  `) as unknown as { username: string; private: boolean; shareListening: boolean; friendsActivity: boolean; friends: number; followers: number; following: number }[]
   return r
 }

@@ -204,3 +204,17 @@ CREATE TABLE IF NOT EXISTS recent_songs (
     songs       JSONB       NOT NULL,
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Whether friends see what this listener plays now, in their Friends row, and the room they are in. Off until switched
+-- on; share_listening above is about the profile, which is another thing.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS friends_activity BOOLEAN NOT NULL DEFAULT false;
+-- The Listen Together room the listener is in, for friends alone: beside the track, so nothing that shows a track shows it.
+ALTER TABLE now_playing ADD COLUMN IF NOT EXISTS room TEXT;
+
+-- An app's settings, for the account's other devices, once that is switched on. See src/lib/app-settings.ts.
+CREATE TABLE IF NOT EXISTS app_settings (
+    user_id     BIGINT      PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    settings    JSONB       NOT NULL,
+    version     INT         NOT NULL DEFAULT 1,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

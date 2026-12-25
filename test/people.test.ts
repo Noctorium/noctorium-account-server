@@ -33,14 +33,14 @@ test("following back is what makes friends, and only both ways", async () => {
   assert.deepEqual(names(await p.people(ada, "ada", "friends")), ["bo_b"])
   // Twice is once.
   await p.follow(bo, "ada")
-  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friends: 1, followers: 1, following: 1 })
+  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friendsActivity: false, friends: 1, followers: 1, following: 1 })
   await p.unfollow(ada, "bo_b")
   assert.deepEqual(names(await p.people(bo, "bo_b", "friends")), [])
   assert.deepEqual(names(await p.people(ada, "ada", "followers")), ["bo_b"])
   await p.follow(ada, "bo_b")
   // And a follower can be taken off.
   await p.removeFollower(ada, "bo_b")
-  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friends: 0, followers: 0, following: 1 })
+  assert.deepEqual(await p.standing(ada), { username: "ada", private: false, shareListening: true, friendsActivity: false, friends: 0, followers: 0, following: 1 })
   assert.deepEqual(await p.follow(ada, "ada"), { error: "That is you." })
   assert.deepEqual(await p.follow(ada, "nobody"), { error: "There is nobody with that username." })
 })
@@ -150,4 +150,36 @@ test("what somebody plays is seen as their profile is, and not at all once they 
   await p.setShareListening(dee, true)
   await db()`UPDATE now_playing SET updated_at = now() - interval '1 hour' WHERE user_id = ${dee}`
   assert.deepEqual(await seen(fay), [null, ["Two", "One"]])
+})
+
+test("friends' activity: friends alone, who switched it on, while something plays; the room only there", async () => {
+  const eve = await newUser("eve_e")
+  const fay = await newUser("fay_f")
+  const gus = await newUser("gus_g")
+  const plays = (id: number) => db()`INSERT INTO now_playing (user_id, track, room) VALUES (${id}, ${JSON.stringify({ title: "Song", artist: "Somebody" })}::jsonb, 'ABC234')`
+  await plays(fay)
+  await plays(gus)
+  await p.follow(eve, "fay_f")
+  await p.follow(fay, "eve_e")
+  await p.follow(eve, "gus_g")
+  assert.deepEqual(await p.activity(eve), [], "off until switched on")
+  assert.deepEqual(await p.setFriendsActivity(fay, true), { friendsActivity: true })
+  await p.setFriendsActivity(gus, true)
+  const [one, ...others] = await p.activity(eve)
+  assert.deepEqual([one.username, one.nowPlaying.title, one.room, one.friends, others.length], ["fay_f", "Song", "ABC234", true, 0], "following is not being friends")
+  assert.deepEqual(await p.activity(ada), [], "a stranger")
+  // Private is no matter to a friend.
+  await p.setPrivate(fay, true)
+  assert.equal((await p.activity(eve)).length, 1)
+  // A profile, which others may open, never says the room.
+  assert.ok(!JSON.stringify(await p.profile(eve, "fay_f")).includes("ABC234"))
+  assert.ok(!JSON.stringify(await p.profile(ada, "gus_g")).includes("ABC234"))
+  // An old one is over.
+  await db()`UPDATE now_playing SET updated_at = now() - interval '1 hour' WHERE user_id = ${fay}`
+  assert.deepEqual(await p.activity(eve), [])
+  await db()`UPDATE now_playing SET updated_at = now() WHERE user_id = ${fay}`
+  await p.setFriendsActivity(fay, false)
+  assert.deepEqual(await p.activity(eve), [])
+  assert.deepEqual(await db()`SELECT room FROM now_playing WHERE user_id = ${fay}`, [{ room: null }])
+  assert.ok("error" in (await p.setFriendsActivity(fay, "yes")))
 })

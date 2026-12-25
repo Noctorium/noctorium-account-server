@@ -27,6 +27,7 @@ export async function GET(request: Request) {
       username: people.username,
       private: people.private,
       shareListening: people.shareListening,
+      friendsActivity: people.friendsActivity,
       people: { friends: people.friends, followers: people.followers, following: people.following },
       createdAt: user.created_at,
       avatarUrl: avatarUrlFor(user.avatar_key),
